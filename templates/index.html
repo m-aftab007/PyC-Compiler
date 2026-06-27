@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compiler Interface</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f111a;
+            --surface: #1a1d2d;
+            --surface-hover: #222639;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent-primary: #6366f1;
+            --accent-secondary: #8b5cf6;
+            --accent-gradient: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            --border-color: rgba(255, 255, 255, 0.08);
+            --error-color: #ef4444;
+            --success-color: #10b981;
+            --font-sans: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+
+            /* Syntax highlight colors */
+            --hl-keyword: #ff79c6;
+            --hl-function: #61afef;
+            --hl-string: #e5c07b;
+            --hl-char: #e5c07b;
+            --hl-number: #56b6c2;
+            --hl-comment: #5c6370;
+            --hl-preprocessor: #ff79c6;
+            --hl-brace-outer: #ffd700;
+            --hl-brace-inner: #61afef;
+            --hl-operator: #abb2bf;
+            --line-number-color: #636d83;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
+                              radial-gradient(circle at 85% 30%, rgba(139, 92, 246, 0.08) 0%, transparent 50%);
+        }
+
+        header {
+            padding: 2rem;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+            background: rgba(15, 17, 26, 0.7);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.5px;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        main {
+            display: flex;
+            flex: 1;
+            padding: 2rem;
+            gap: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .editor-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--surface);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .editor-section:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
+        }
+
+        .section-header {
+            padding: 1rem 1.5rem;
+            background: rgba(255, 255, 255, 0.02);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-header h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 100%;
+            background: transparent;
+            border: none;
+            color: transparent;
+            caret-color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            line-height: 1.6;
+            padding: 1.5rem;
+            resize: none;
+            outline: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 2;
+            white-space: pre;
+            overflow-wrap: normal;
+            overflow: auto;
+        }
+
+        .code-editor-body {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            background: #151826;
+        }
+
+        .line-numbers {
+            padding: 1.5rem 0.75rem 1.5rem 1rem;
+            text-align: right;
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: var(--line-number-color);
+            user-select: none;
+            overflow: hidden;
+            border-right: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.02);
+            min-width: 3rem;
+            flex-shrink: 0;
+            white-space: pre;
+        }
+
+        .line-number-row {
+            height: calc(0.95rem * 1.6);
+            line-height: 1.6;
+        }
+
+        .editor-container {
+            flex: 1;
+            position: relative;
+            overflow: auto;
+        }
+
+        .editor-scroll-wrapper {
+            position: relative;
+            min-height: 100%;
+            width: 100%;
+        }
+
+        .highlight-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            margin: 0;
+            padding: 1.5rem;
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            line-height: 1.6;
+            white-space: pre;
+            overflow-wrap: normal;
+            pointer-events: none;
+            z-index: 1;
+            color: var(--text-main);
+        }
+
+        #codeEditor {
+            position: absolute;
+            z-index: 2;
+        }
+
+        .highlight-layer code {
+            font-family: inherit;
+        }
+
+        .hl-keyword { color: var(--hl-keyword); font-weight: 600; }
+        .hl-function { color: var(--hl-function); }
+        .hl-string { color: var(--hl-string); }
+        .hl-char { color: var(--hl-char); }
+        .hl-number { color: var(--hl-number); }
+        .hl-comment { color: var(--hl-comment); font-style: italic; }
+        .hl-preprocessor { color: var(--hl-preprocessor); }
+        .hl-brace { color: var(--hl-brace-inner); font-weight: 600; }
+        .hl-brace-outer { color: var(--hl-brace-outer); font-weight: 600; }
+        .hl-operator { color: var(--hl-operator); }
+
+        button.compile-btn {
+            background: var(--accent-gradient);
+            color: white;
+            border: none;
+            padding: 0.6rem 1.5rem;
+            border-radius: 8px;
+            font-family: var(--font-sans);
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        button.compile-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
+        }
+
+        button.compile-btn:active {
+            transform: translateY(0);
+        }
+
+        .results-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--surface);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .tabs {
+            display: flex;
+            background: rgba(255, 255, 255, 0.02);
+            border-bottom: 1px solid var(--border-color);
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 1rem 1.5rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            border-bottom: 2px solid transparent;
+            white-space: nowrap;
+        }
+
+        .tab:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .tab.active {
+            color: var(--accent-primary);
+            border-bottom: 2px solid var(--accent-primary);
+        }
+
+        .tab-content {
+            display: none;
+            padding: 1.5rem;
+            flex: 1;
+            overflow-y: auto;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #a5b4fc;
+            white-space: pre-wrap;
+            background: #151826;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .error-text {
+            color: var(--error-color);
+        }
+
+        .output-text {
+            color: var(--success-color);
+        }
+
+        .loading {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--accent-primary);
+            font-weight: 600;
+            gap: 10px;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(99, 102, 241, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--accent-primary);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        @media (max-width: 1024px) {
+            main {
+                flex-direction: column;
+            }
+            .editor-section, .results-section {
+                height: 500px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>C-Compiler Engine</h1>
+        <p class="subtitle">Lexical, Syntax, and Semantic Analysis &middot; Real-time ICG</p>
+    </header>
+
+    <main>
+        <div class="editor-section">
+            <div class="section-header">
+                <h2>Source Code</h2>
+                <button class="compile-btn" id="compileBtn">Compile</button>
+            </div>
+            <div class="code-editor-body">
+                <div class="line-numbers" id="lineNumbers">1</div>
+                <div class="editor-container" id="editorContainer">
+                    <div class="editor-scroll-wrapper">
+                        <pre class="highlight-layer" aria-hidden="true"><code id="highlightLayer"></code></pre>
+                        <textarea id="codeEditor" spellcheck="false">void main() {
+    int marks;
+    int pass;
+    marks = 75;
+    if (marks > 50) {
+        pass = 1;
+    } else {
+        pass = 0;
+    }
+}</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="results-section">
+            <div class="tabs">
+                <div class="tab active" data-target="tab-tokens">Tokens</div>
+                <div class="tab" data-target="tab-parsetree">Parse Tree</div>
+                <div class="tab" data-target="tab-symbol">Symbol Table</div>
+                <div class="tab" data-target="tab-tac">Three Address Code</div>
+                <div class="tab" data-target="tab-output">Output</div>
+                <div class="tab" data-target="tab-errors">Errors</div>
+            </div>
+            
+            <div class="loading" id="loadingIndicator">
+                <div class="spinner"></div> Compiling...
+            </div>
+
+            <div class="tab-content active" id="tab-tokens">Waiting for compilation...</div>
+            <div class="tab-content" id="tab-parsetree">Waiting for compilation...</div>
+            <div class="tab-content" id="tab-symbol">Waiting for compilation...</div>
+            <div class="tab-content" id="tab-tac">Waiting for compilation...</div>
+            <div class="tab-content output-text" id="tab-output">Waiting for compilation...</div>
+            <div class="tab-content error-text" id="tab-errors">Waiting for compilation...</div>
+        </div>
+    </main>
+
+    <script>
+        const SKIPPED_MSG = "Not generated — fix lexical or syntax errors first.";
+
+        // Tab switching logic
+        const tabs = document.querySelectorAll('.tab');
+        const contents = document.querySelectorAll('.tab-content');
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.classList.remove('active'));
+                contents.forEach(c => c.classList.remove('active'));
+                
+                tab.classList.add('active');
+                document.getElementById(tab.getAttribute('data-target')).classList.add('active');
+            });
+        });
+
+        // Code editor: line numbers + syntax highlighting
+        const codeEditor = document.getElementById('codeEditor');
+        const lineNumbers = document.getElementById('lineNumbers');
+        const highlightLayer = document.getElementById('highlightLayer');
+        const editorContainer = document.getElementById('editorContainer');
+
+        const KEYWORDS = new Set([
+            'void', 'int', 'float', 'char', 'if', 'else', 'while', 'for', 'return',
+            'break', 'continue', 'main'
+        ]);
+
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function highlightC(code) {
+            if (!code) return '';
+
+            const placeholders = [];
+            let html = escapeHtml(code);
+
+            function stash(regex, className) {
+                html = html.replace(regex, (match) => {
+                    const key = `\x00${placeholders.length}\x00`;
+                    placeholders.push(`<span class="${className}">${match}</span>`);
+                    return key;
+                });
+            }
+
+            stash(/\/\*[\s\S]*?\*\//g, 'hl-comment');
+            stash(/\/\/[^\n]*/g, 'hl-comment');
+            stash(/"(?:\\.|[^"\\])*"/g, 'hl-string');
+            stash(/'(?:\\.|[^'\\])*'/g, 'hl-char');
+            stash(/#[a-zA-Z]\w*/g, 'hl-preprocessor');
+            stash(/\b\d+\.\d+\b/g, 'hl-number');
+            stash(/\b\d+\b/g, 'hl-number');
+            stash(/\belse if\b/g, 'hl-keyword');
+            stash(new RegExp('\\b(' + [...KEYWORDS].join('|') + ')\\b', 'g'), 'hl-keyword');
+            stash(/\b([a-zA-Z_]\w*)\s*(?=\()/g, 'hl-function');
+            stash(/[+\-*/%=<>!&|]+/g, 'hl-operator');
+            stash(/[{}]/g, 'hl-brace');
+
+            placeholders.forEach((replacement, i) => {
+                html = html.replace(`\x00${i}\x00`, replacement);
+            });
+
+            return html;
+        }
+
+        function updateLineNumbers() {
+            const count = Math.max(1, codeEditor.value.split('\n').length);
+            lineNumbers.innerHTML = Array.from({ length: count }, (_, i) =>
+                `<div class="line-number-row">${i + 1}</div>`
+            ).join('');
+        }
+
+        function syncEditorView() {
+            highlightLayer.innerHTML = highlightC(codeEditor.value) + '\n';
+            updateLineNumbers();
+            const wrapper = document.querySelector('.editor-scroll-wrapper');
+            wrapper.style.height = Math.max(codeEditor.scrollHeight, editorContainer.clientHeight) + 'px';
+        }
+
+        codeEditor.addEventListener('input', syncEditorView);
+        codeEditor.addEventListener('scroll', () => {
+            lineNumbers.scrollTop = codeEditor.scrollTop;
+            highlightLayer.style.transform = `translate(-${codeEditor.scrollLeft}px, -${codeEditor.scrollTop}px)`;
+        });
+
+        codeEditor.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = codeEditor.selectionStart;
+                const end = codeEditor.selectionEnd;
+                codeEditor.value = codeEditor.value.substring(0, start) + '    ' + codeEditor.value.substring(end);
+                codeEditor.selectionStart = codeEditor.selectionEnd = start + 4;
+                syncEditorView();
+            }
+        });
+
+        syncEditorView();
+
+        function hasCompileErrors(lexErrors, synErrors) {
+            const combined = (lexErrors || '') + (synErrors || '');
+            return combined.includes('Lexical Error') || combined.includes('Syntax Error');
+        }
+
+        function setSkippedTabs() {
+            ['tab-tokens', 'tab-parsetree', 'tab-symbol', 'tab-tac', 'tab-output'].forEach(id => {
+                document.getElementById(id).textContent = SKIPPED_MSG;
+            });
+        }
+
+        // Compilation logic
+        const compileBtn = document.getElementById('compileBtn');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+
+        compileBtn.addEventListener('click', async () => {
+            const code = codeEditor.value.trim();
+            if (!code) return;
+
+            contents.forEach(c => {
+                c.style.display = '';
+                c.classList.remove('active');
+            });
+            loadingIndicator.style.display = 'flex';
+            compileBtn.disabled = true;
+            compileBtn.style.opacity = '0.7';
+
+            try {
+                const response = await fetch('/compile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    const errors = (data.lex_errors || '') + '\n' + (data.syn_errors || '');
+                    const errorTab = document.getElementById('tab-errors');
+                    errorTab.textContent = errors.trim() || 'No errors found!';
+                    errorTab.style.color = hasCompileErrors(data.lex_errors, data.syn_errors)
+                        ? 'var(--error-color)'
+                        : 'var(--success-color)';
+
+                    if (data.has_errors || hasCompileErrors(data.lex_errors, data.syn_errors)) {
+                        setSkippedTabs();
+                        document.querySelector('.tab[data-target="tab-errors"]').click();
+                    } else {
+                        document.getElementById('tab-tokens').textContent = data.tokens || 'No tokens generated.';
+                        document.getElementById('tab-parsetree').textContent = data.parse_tree || 'No parse tree generated.';
+                        document.getElementById('tab-symbol').textContent = data.symbol_table || 'Symbol table empty.';
+                        document.getElementById('tab-tac').textContent = data.tac || 'No three address code generated.';
+                        document.getElementById('tab-output').textContent = data.program_output || 'No program output.';
+                    }
+                } else {
+                    setSkippedTabs();
+                    document.getElementById('tab-errors').textContent = 'Server Error:\n' + data.error;
+                    document.querySelector('.tab[data-target="tab-errors"]').click();
+                }
+
+            } catch (err) {
+                setSkippedTabs();
+                document.getElementById('tab-errors').textContent = 'Network Error:\n' + err.message;
+                document.querySelector('.tab[data-target="tab-errors"]').click();
+            } finally {
+                loadingIndicator.style.display = 'none';
+
+                const activeTarget = document.querySelector('.tab.active').getAttribute('data-target');
+                document.getElementById(activeTarget).classList.add('active');
+
+                compileBtn.disabled = false;
+                compileBtn.style.opacity = '1';
+            }
+        });
+    </script>
+</body>
+</html>
